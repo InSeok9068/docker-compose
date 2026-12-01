@@ -7,13 +7,14 @@ class KoreanCareerBridge extends BridgeAbstract
 {
     const NAME = 'Korean Careers - Backend';
     const URI = 'https://recruit.navercorp.com/';
-    const DESCRIPTION = '네이버·카카오·당근·라인·쿠팡·우아한형제들·토스 국내 백엔드 채용과 경력 조건';
+    const DESCRIPTION = '네이버·카카오·당근·라인·쿠팡·우아한형제들·토스·오늘의집·두나무·무신사·카카오뱅크·컬리 국내 백엔드 채용과 경력 조건';
     const CACHE_TIMEOUT = 1800;
     const PARAMETERS = [[
         'company' => [
             'name' => '회사', 'type' => 'list', 'required' => true,
             'values' => ['네이버' => 'naver', '카카오' => 'kakao', '당근' => 'daangn',
-                '라인' => 'line', '쿠팡' => 'coupang', '우아한형제들' => 'woowahan', '토스' => 'toss'],
+                '라인' => 'line', '쿠팡' => 'coupang', '우아한형제들' => 'woowahan', '토스' => 'toss',
+                '오늘의집' => 'bucketplace', '두나무' => 'dunamu', '무신사' => 'musinsa', '카카오뱅크' => 'kakaobank', '컬리' => 'kurly'],
         ],
         'min_years' => ['name' => '탐색 경력 하한', 'type' => 'number', 'defaultValue' => 5],
         'max_years' => ['name' => '탐색 경력 상한', 'type' => 'number', 'defaultValue' => 15],
@@ -32,6 +33,11 @@ class KoreanCareerBridge extends BridgeAbstract
         'coupang' => ['쿠팡', 'https://www.coupang.jobs/kr/jobs/'],
         'woowahan' => ['우아한형제들', 'https://career.woowahan.com/recruitment'],
         'toss' => ['토스', 'https://toss.im/career/jobs?main_category=Engineering&sub_category=Backend'],
+        'bucketplace' => ['오늘의집', 'https://www.bucketplace.com/careers/'],
+        'dunamu' => ['두나무', 'https://careers.dunamu.com/'],
+        'musinsa' => ['무신사', 'https://www.musinsacareers.com/ko/home'],
+        'kakaobank' => ['카카오뱅크', 'https://recruit.kakaobank.com/jobs'],
+        'kurly' => ['컬리', 'https://kurly.career.greetinghr.com/ko/recruiting'],
     ];
 
     private array $diagnostics = [];
@@ -57,6 +63,11 @@ class KoreanCareerBridge extends BridgeAbstract
             'coupang' => 'https://www.coupang.jobs/favicon.ico',
             'woowahan' => 'https://career.woowahan.com/favicon.ico',
             'toss' => 'https://static.toss.im/tds/favicon/favicon-32x32.png',
+            'bucketplace' => 'https://www.bucketplace.com/img/favicon.ico',
+            'dunamu' => 'https://careers.dunamu.com/favicon.png',
+            'musinsa' => 'https://profiles.greetinghr.com/group/f92732f3-3e8d-4714-93ed-57f672c139b5',
+            'kakaobank' => 'https://recruit.kakaobank.com/images/favicon/favicon-bl.png',
+            'kurly' => 'https://profiles.greetinghr.com/group/49a5d65b-05b1-4556-8719-74a044f426be',
             default => '',
         };
     }
@@ -86,6 +97,11 @@ class KoreanCareerBridge extends BridgeAbstract
             case 'coupang': $jobs = $this->coupang(); break;
             case 'woowahan': $jobs = $this->woowahan(); break;
             case 'toss': $jobs = $this->toss(); break;
+            case 'bucketplace': $jobs = $this->bucketplace(); break;
+            case 'dunamu': $jobs = $this->dunamu(); break;
+            case 'musinsa': $jobs = $this->musinsa(); break;
+            case 'kakaobank': $jobs = $this->kakaobank(); break;
+            case 'kurly': $jobs = $this->kurly(); break;
         }
         $seen = [];
         $groups = [];
@@ -301,6 +317,76 @@ class KoreanCareerBridge extends BridgeAbstract
         return $item;
     }
 
+    private function kakaobank(): array
+    {
+        $base = 'https://recruit.kakaobank.com';
+        $filters = ['pageSize' => 20, 'receiptFilterType' => 'ONGOING', 'recruitEmployeeTypes' => ['정규직'],
+            'recruitSectorNames' => ['Server-side Development', 'Core Banking Development']];
+        $jobs = [];
+        $seen = [];
+        $page = 1;
+        $total = null;
+        do {
+            // The public listing uses a read-only POST, unlike its GET detail endpoint.
+            $query = ['pageNumber' => $page] + $filters;
+            $data = json_decode(getContents($base . '/api/recruits', ['Accept: application/json',
+                'Content-Type: application/json', 'User-Agent: Mozilla/5.0', 'Referer: ' . $base . '/jobs'],
+                [CURLOPT_POSTFIELDS => json_encode($query, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                    CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_TIMEOUT => 40]), true, 512, JSON_THROW_ON_ERROR);
+            $paging = $data['paging'] ?? [];
+            foreach ($query as $key => $value) {
+                if (($paging[$key] ?? null) !== $value) {
+                    throw new RuntimeException('카카오뱅크 목록 조회 조건 불일치: ' . $key);
+                }
+            }
+            $count = $paging['totalElements'] ?? null;
+            if (!is_int($count) || $count < 0 || $count > 5000 || ($total !== null && $count !== $total)
+                || ($paging['totalPages'] ?? null) !== (int) ceil($count / $filters['pageSize'])) {
+                throw new RuntimeException('카카오뱅크 목록 페이지 정보 변경');
+            }
+            $total = $count;
+            $rows = self::rows($data, 'list', '카카오뱅크');
+            $this->checkPage($rows, $seen, 'recruitNoticeSn', $total > 0, '카카오뱅크');
+            foreach ($rows as $row) {
+                self::required($row, ['recruitNoticeName', 'receiveStartDatetime', 'receiveEndDatetime'], '카카오뱅크');
+                $this->diagnostics['listed']++;
+                $id = $row['recruitNoticeSn'];
+                $title = $row['recruitNoticeName'];
+                if (str_contains($title, '인재풀') || self::backendReason($title, 'Backend') === null
+                    || !$row['receiveStartDatetime'] || !$row['receiveEndDatetime']
+                    || !self::openDates($row['receiveStartDatetime'], $row['receiveEndDatetime'])) {
+                    continue;
+                }
+                if (!is_int($id) || $id <= 0) {
+                    throw new RuntimeException('카카오뱅크 공고 ID 변경');
+                }
+                $detail = $this->json($base . '/api/recruits/' . $id);
+                self::required($detail, ['recruitNoticeSn', 'receiveStartDatetime', 'receiveEndDatetime', 'contents'], '카카오뱅크 상세');
+                if ($detail['recruitNoticeSn'] !== $id || !is_string($detail['contents'])
+                    || ($text = self::plainText($detail['contents'])) === '') {
+                    throw new RuntimeException('카카오뱅크 상세 본문 누락 또는 ID 불일치: ' . $id);
+                }
+                if (!$detail['receiveStartDatetime'] || !$detail['receiveEndDatetime']
+                    || !self::openDates($detail['receiveStartDatetime'], $detail['receiveEndDatetime'])
+                    || (preg_match('/^[ \t·•-]*근무\s*형태\s*[:：][ \t]*(.+)$/mu', $text, $employment)
+                        && trim($employment[1]) !== '정규직')) {
+                    continue;
+                }
+                preg_match('/^[ \t·•-]*근무지\s*[:：][ \t]*(.+)$/mu', $text, $location);
+                preg_match('/^[ \t]*필수 경험과 역량[ \t]*\n(.*?)(?=^[ \t]*(?:우대\s*사항|근무 관련 정보|지원 관련 정보)|\z)/msu', $text, $requirements);
+                $requirements = preg_replace('/(\d+\s*년\s*이상)[ \t]+(?=\d+\s*년\s*(?:이하|미만))/u', '$1~', $requirements[1] ?? '');
+                $jobs[] = ['id' => (string) $id, 'title' => $title, 'url' => $base . '/jobs/' . $id,
+                    'company' => '카카오뱅크', 'location' => isset($location[1]) ? trim($location[1]) : '공식 원문 확인',
+                    'employment' => '정규직', 'description' => $detail['contents'], 'requirements' => self::escape($requirements),
+                    'published' => $detail['receiveStartDatetime'], 'role_reason' => '공식 직무 필터: ' . implode(' / ', $filters['recruitSectorNames'])];
+            }
+        } while (++$page <= $paging['totalPages']);
+        if (count($seen) !== $total) {
+            throw new RuntimeException('카카오뱅크 전체 공고 수와 수집된 공고 수 불일치');
+        }
+        return $jobs;
+    }
+
     private function naver(): array
     {
         $jobs = [];
@@ -377,6 +463,73 @@ class KoreanCareerBridge extends BridgeAbstract
             }
             $page++;
         } while ($page <= (int) $data['totalPage']);
+        return $jobs;
+    }
+
+    private function dunamu(): array
+    {
+        $base = 'https://careers.dunamu.com';
+        $html = str_get_html($this->fetch($base . '/'));
+        if (!$html || !($list = $html->find('.main_list', 0))) {
+            throw new RuntimeException('두나무 공고 목록 구조 변경');
+        }
+        // The public page renders every card before applying client-side filters.
+        $cards = $list->find('.main_list_item');
+        if (count($cards) !== count($list->children()) || (!$cards && trim($list->innertext) !== '')) {
+            throw new RuntimeException('두나무 공고 카드 구조 변경');
+        }
+        $jobs = [];
+        $seen = [];
+        foreach ($cards as $card) {
+            $link = $card->find('a.main_list_link', 0);
+            $name = $card->find('.main_list_name', 0);
+            $types = $card->find('.main_list_type span');
+            if (!$link || !preg_match('~^/detail/(\d+)$~D', (string) $link->href, $match)
+                || !$name || ($title = self::plainText($name->innertext)) === '' || count($types) !== 2
+                || isset($seen[$match[1]])) {
+                throw new RuntimeException('두나무 공고 카드 누락 또는 중복');
+            }
+            $seen[$match[1]] = true;
+            $this->diagnostics['listed']++;
+            if (trim($types[1]->plaintext) !== '정규직' || ($reason = self::backendReason($title)) === null) {
+                continue;
+            }
+            $url = $base . $link->href;
+            $detail = str_get_html($this->fetch($url));
+            $body = $detail ? $detail->find('.detailView_information', 0) : null;
+            $heading = $detail ? $detail->find('.detailView_title', 0) : null;
+            if (!$body || !$heading || self::plainText($heading->innertext) !== $title
+                || ($text = self::plainText($body->innertext)) === '') {
+                throw new RuntimeException('두나무 공고 상세 구조 변경: ' . $url);
+            }
+            $info = [];
+            foreach ($detail->find('.formStep_info_row') as $row) {
+                $label = $row->find('.formStep_info_title', 0);
+                $value = $row->find('.formStep_info_detail', 0);
+                if ($label && $value) {
+                    $info[trim($label->plaintext)] = trim($value->plaintext);
+                }
+            }
+            if (!isset($info['고용형태'], $info['마감일자']) || $info['고용형태'] === '') {
+                throw new RuntimeException('두나무 공고 고용형태 또는 마감일자 누락: ' . $url);
+            }
+            if ($info['고용형태'] !== '정규직') {
+                continue;
+            }
+            $deadline = $info['마감일자'];
+            if ($deadline !== '상시채용') {
+                if (!preg_match('/^\d{4}([.-])\d{2}\1\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/D', $deadline)) {
+                    throw new RuntimeException('두나무 공고 마감일자 형식 변경: ' . $url);
+                }
+                if (!self::openDates(null, strlen($deadline) === 10 ? $deadline . ' +1 day' : $deadline)) {
+                    continue;
+                }
+            }
+            $location = preg_match('/^근무\h*지역\h*:\h*(\S[^\n]*)$/mu', $text, $place) ? trim($place[1]) : '공식 원문 확인';
+            $jobs[] = ['id' => $match[1], 'title' => $title, 'url' => $url, 'company' => '두나무',
+                'location' => $location, 'employment' => '정규직', 'description' => $body->innertext,
+                'role_reason' => $reason];
+        }
         return $jobs;
     }
 
@@ -548,6 +701,230 @@ class KoreanCareerBridge extends BridgeAbstract
             $page++;
         } while ($page < (int) $data['totalPageNumber']);
         return $jobs;
+    }
+
+    private function bucketplace(): array
+    {
+        $html = str_get_html($this->fetch($this->getURI()));
+        $list = $html ? $html->find('.recruit-page__job-list__list', 0) : null;
+        if (!$list) {
+            throw new RuntimeException('오늘의집 공고 목록 구조 변경');
+        }
+        $jobs = [];
+        $seen = [];
+        foreach ($list->find('a') as $link) {
+            $href = (string) $link->href;
+            $title = trim($link->plaintext);
+            if ($href === '' || $title === '' || isset($seen[$href])) {
+                throw new RuntimeException('오늘의집 공고 링크 누락 또는 중복');
+            }
+            $seen[$href] = true;
+            $this->diagnostics['listed']++;
+            if (self::backendReason($title) !== null) {
+                if (!preg_match('~^https://bucketplace\.career\.greetinghr\.com/(?:ko/)?o/([1-9][0-9]*)$~D', $href, $match)) {
+                    throw new RuntimeException('오늘의집 백엔드 공고 링크 구조 변경');
+                }
+                $job = $this->greetingDetail('https://bucketplace.career.greetinghr.com/ko/o/' . $match[1], (int) $match[1], '오늘의집', null, true);
+                if ($job !== null) {
+                    $jobs[] = $job;
+                }
+            }
+        }
+        if ($seen === [] && $list->find('.recruit-page__job-list__list__wrap', 0)) {
+            throw new RuntimeException('오늘의집 공고 링크 누락');
+        }
+        return $jobs;
+    }
+
+    private function musinsa(): array
+    {
+        return $this->greeting('https://www.musinsacareers.com', '/ko/home', '무신사', 'Backend Engineering');
+    }
+
+    private function kurly(): array
+    {
+        return $this->greeting('https://kurly.career.greetinghr.com', '/ko/recruiting', '컬리');
+    }
+
+    private function greeting(string $origin, string $path, string $company, ?string $backendJob = null): array
+    {
+        $source = $origin . $path;
+        [$list, $rows] = $this->greetingPage($source, ['openings']);
+        if (!is_array($rows)) {
+            throw new RuntimeException($source . ': 공고 목록 형식 변경');
+        }
+        $visible = [];
+        foreach ($list->query('//a[@data-testid="공고_아이템"]') as $link) {
+            if (!preg_match('~^/ko/o/([1-9][0-9]*)$~D', $link->getAttribute('href'), $match) || isset($visible[$match[1]])) {
+                throw new RuntimeException($source . ': 공고 링크 형식 변경 또는 중복');
+            }
+            $visible[$match[1]] = true;
+        }
+
+        $jobs = [];
+        $seen = [];
+        foreach ($rows as $row) {
+            if (!$row instanceof stdClass || !is_int($row->openingId ?? null) || $row->openingId < 1
+                || !is_string($row->title ?? null) || trim($row->title) === ''
+                || !is_array($row->openingJobPosition->openingJobPositions ?? null)) {
+                throw new RuntimeException($source . ': 공고 목록 필드 누락/변경');
+            }
+            $id = $row->openingId;
+            if (isset($seen[$id])) {
+                throw new RuntimeException($source . ': 중복 공고 ID ' . $id);
+            }
+            $seen[$id] = true;
+            $this->diagnostics['listed']++;
+            if (!self::greetingOpen($row, $source)) {
+                continue;
+            }
+            if (!isset($visible[$id])) {
+                throw new RuntimeException($source . ': 공개 공고와 화면 링크 불일치 ' . $id);
+            }
+            $category = $backendJob === null ? '' : 'Backend';
+            if (self::backendReason(trim($row->title), $category) === null
+                || self::greetingLocations($row->openingJobPosition->openingJobPositions, $backendJob, $source) === []) {
+                continue;
+            }
+
+            $job = $this->greetingDetail($origin . '/ko/o/' . $id, $id, $company, $backendJob);
+            if ($job !== null) {
+                $jobs[] = $job;
+            }
+        }
+        if (array_diff_key($visible, $seen) !== []) {
+            throw new RuntimeException($source . ': 화면 링크에 대응하는 공고 데이터 누락');
+        }
+        return $jobs;
+    }
+
+    private function greetingDetail(string $url, int $id, string $company, ?string $backendJob, bool $externalList = false): ?array
+    {
+        [$detail, $response] = $this->greetingPage($url, ['career', 'getOpeningById']);
+        $data = $response->data ?? null;
+        $info = $data->openingsInfo ?? null;
+        if (($response->success ?? null) !== true || ($info->openingId ?? null) !== $id
+            || !is_string($info->status ?? null) || !is_bool($data->redirect ?? null)) {
+            throw new RuntimeException($url . ': 공고 상세 필드 누락/변경');
+        }
+        if ($info->status !== 'OPEN' || $data->redirect || !self::greetingOpen($info, $url, $externalList)) {
+            return null;
+        }
+        $positions = $data->jobPositionSetting->jobPositions ?? null;
+        if (!is_array($positions) || !is_string($info->title ?? null) || trim($info->title) === '') {
+            throw new RuntimeException($url . ': 상세 제목/직무 필드 누락/변경');
+        }
+        $title = trim($info->title);
+        $reason = self::backendReason($title, $backendJob === null ? '' : 'Backend');
+        $locations = self::greetingLocations($positions, $backendJob, $url, $externalList);
+        if ($reason === null || $locations === []) {
+            return null;
+        }
+        $editors = $detail->query('//*[@data-testid="공고_상세_PC"]//*[contains(concat(" ", normalize-space(@class), " "), " ql-editor ")]');
+        $editor = $editors->item(0);
+        $description = $editor ? $editor->ownerDocument->saveHTML($editor) : '';
+        if ($editors->length !== 1 || self::plainText($description) === '') {
+            throw new RuntimeException($url . ': 화면에 표시된 공고 본문 누락/변경');
+        }
+        $requirements = '';
+        $inRequirements = false;
+        foreach ($editor->childNodes as $node) {
+            if ($node instanceof DOMElement && preg_match('/^h[1-6]$/', $node->tagName)) {
+                $heading = trim(self::plainText($node->ownerDocument->saveHTML($node)), '[] ');
+                if ($heading !== '') {
+                    if ($inRequirements) {
+                        break;
+                    }
+                    $inRequirements = (bool) preg_match('/^(?:자격\s*요건|지원\s*자격|필수\s*(?:요건|사항)|필요\s*역량|이런 분과 함께하고 싶어요|이런 분을 찾고 있어요|(?:Basic |Minimum )?Qualifications|Requirements)$/iu', $heading);
+                }
+            } elseif ($inRequirements) {
+                $requirements .= $node->ownerDocument->saveHTML($node);
+            }
+        }
+        // Some Product Engineer postings are client-led despite the official Backend Engineering label.
+        if ($backendJob !== null) {
+            $duties = self::section(self::plainText($description), 'duties');
+            if (!preg_match('/(?:백엔드|back[ -]?end)[^\n]{0,80}(?:개발|설계|구현|development|design|implement)/iu',
+                $duties . "\n" . self::plainText($requirements))) {
+                return null;
+            }
+            $reason = '공식 직무: ' . $backendJob . ' + 담당업무/자격요건의 백엔드 개발';
+        }
+        $location = implode(', ', array_unique(array_filter($locations)));
+        return ['id' => (string) $id, 'title' => $title, 'url' => $url, 'company' => $company,
+            'location' => $location ?: '공식 원문 확인', 'employment' => '정규직',
+            'description' => $description, 'requirements' => $requirements,
+            'published' => $info->openDate, 'role_reason' => $reason];
+    }
+
+    private function greetingPage(string $url, array $key): array
+    {
+        $document = new DOMDocument();
+        if (!$document->loadHTML('<?xml encoding="UTF-8">' . $this->fetch($url), LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING)) {
+            throw new RuntimeException($url . ': HTML 파싱 실패');
+        }
+        $xpath = new DOMXPath($document);
+        $scripts = $xpath->query('//script[@id="__NEXT_DATA__" and @type="application/json"]');
+        if ($scripts->length !== 1) {
+            throw new RuntimeException($url . ': 공개 SSR 데이터 누락/중복');
+        }
+        $payload = json_decode($scripts->item(0)->textContent, false, 512, JSON_THROW_ON_ERROR);
+        $queries = $payload->props->pageProps->dehydratedState->queries ?? null;
+        if (!is_array($queries)) {
+            throw new RuntimeException($url . ': 공개 SSR 쿼리 목록 누락/변경');
+        }
+        $data = null;
+        foreach ($queries as $query) {
+            $queryKey = $query->queryKey ?? null;
+            if (!is_array($queryKey) || array_slice($queryKey, 0, count($key)) !== $key) {
+                continue;
+            }
+            if ($data !== null || ($query->state->status ?? null) !== 'success' || !isset($query->state->data)) {
+                throw new RuntimeException($url . ': 공고 SSR 쿼리 상태 오류 또는 중복');
+            }
+            $data = $query->state->data;
+        }
+        if ($data === null) {
+            throw new RuntimeException($url . ': 공고 SSR 쿼리 누락');
+        }
+        return [$xpath, $data];
+    }
+
+    private static function greetingOpen(stdClass $row, string $source, bool $externalList = false): bool
+    {
+        $date = '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/D';
+        if (!is_bool($row->deploy ?? null) || !is_string($row->openDate ?? null) || !preg_match($date, $row->openDate)
+            || !property_exists($row, 'dueDate')
+            || ($row->dueDate !== null && (!is_string($row->dueDate) || !preg_match($date, $row->dueDate)))) {
+            throw new RuntimeException($source . ': 공고 공개 상태/일시 형식 변경');
+        }
+        // Today’s House publishes posts on its own list rather than deploying them to a Greeting list.
+        return ($externalList || $row->deploy) && self::openDates($row->openDate, $row->dueDate);
+    }
+
+    private static function greetingLocations(array $positions, ?string $backendJob, string $source, bool $externalList = false): array
+    {
+        $locations = [];
+        $fields = ['jobPositionEmployment' => 'employmentType', 'workspacePlace' => 'location'];
+        if (!$externalList) {
+            $fields += $backendJob !== null ? ['workspaceJob' => 'job'] : ['workspaceField' => 'field', 'workspaceOccupation' => 'occupation'];
+        }
+        foreach ($positions as $position) {
+            $values = [];
+            foreach ($fields as $field => $name) {
+                if (!$position instanceof stdClass || !property_exists($position, $field)
+                    || ($position->$field !== null && !is_string($position->$field->$name ?? null))) {
+                    throw new RuntimeException($source . ': 공고 직무 필드 누락/변경 ' . $field);
+                }
+                $values[$name] = $position->$field->$name ?? null;
+            }
+            $matchesRole = $externalList || ($backendJob !== null ? $values['job'] === $backendJob
+                : $values['occupation'] === '개발' && $values['field'] === '테크');
+            if ($values['employmentType'] === 'FULL_TIME_WORKER' && $matchesRole) {
+                $locations[] = $values['location'];
+            }
+        }
+        return $locations;
     }
 
     private function checkPage(array $rows, array &$seen, string $idKey, bool $expected, string $source): void

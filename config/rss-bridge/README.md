@@ -1,6 +1,6 @@
 # 백엔드 채용 피드
 
-`KoreanCareerBridge.php`에서 토스를 포함한 7개 회사의 수집·경력 판별을 관리합니다.
+`KoreanCareerBridge.php`에서 국내 12개 회사의 수집·경력 판별을 관리합니다.
 PHP 8.1 이상과 RSS-Bridge 기본 확장을 사용하며, 추가 패키지·API 키는 필요 없습니다.
 
 ## 서버 반영
@@ -28,6 +28,11 @@ http://rss-bridge/?action=display&bridge=KoreanCareerBridge&company=line&format=
 http://rss-bridge/?action=display&bridge=KoreanCareerBridge&company=coupang&format=Atom
 http://rss-bridge/?action=display&bridge=KoreanCareerBridge&company=woowahan&format=Atom
 http://rss-bridge/?action=display&bridge=KoreanCareerBridge&company=toss&format=Atom
+http://rss-bridge/?action=display&bridge=KoreanCareerBridge&company=bucketplace&format=Atom
+http://rss-bridge/?action=display&bridge=KoreanCareerBridge&company=dunamu&format=Atom
+http://rss-bridge/?action=display&bridge=KoreanCareerBridge&company=musinsa&format=Atom
+http://rss-bridge/?action=display&bridge=KoreanCareerBridge&company=kakaobank&format=Atom
+http://rss-bridge/?action=display&bridge=KoreanCareerBridge&company=kurly&format=Atom
 ```
 
 브라우저에서 확인하려면 호스트를 RSS-Bridge 외부 주소로 바꾸고 `format=Html`을 사용합니다.
@@ -42,6 +47,7 @@ http://rss-bridge/?action=display&bridge=KoreanCareerBridge&company=toss&format=
 - 네이버·카카오는 공식 포털에 게시된 관계사도 포함합니다. 라인·쿠팡은 국내 근무지를 필터링합니다. 카카오 관계사의 근무지가 비어 있으면 원문 확인으로 표시합니다.
 - 경력 숫자는 지원자격 본문을 우선 사용하고 우대사항은 구분합니다. 우아한형제들은 본문에 숫자가 없으면 공식 경력 검색 필드를 사용합니다.
 - 제목에 명시된 `3년 이하`, `3~6년차` 등의 조건도 반영합니다.
+- 오늘의집은 자체 공개 목록과 연결된 공식 상세, 무신사·컬리는 Greeting 공식 목록·상세, 카카오뱅크와 두나무는 각각의 공식 채용 포털을 사용합니다. 두나무는 게시일이 없는 공고에 임의의 날짜를 넣지 않습니다.
 - `Senior`, `Staff`만으로 연차를 만들지 않습니다. 연차가 없거나 학위별 대체 조건처럼 해석이 불확실하면 판단을 보류합니다. 정규식 기반이므로 원문 근거도 함께 표시합니다.
 
 **5~15년과 공고의 허용 경력이 겹치면 포함**합니다. `3년 이상`도 8년차가 지원할 수 있으므로 포함합니다.
@@ -77,7 +83,7 @@ RSS-Bridge 소스를 가진 PHP 환경에서:
 # 판별·파싱·오류 처리 검사
 php tests/rss-bridge/careers.php /path/to/rss-bridge
 
-# 7개 회사 실제 수집 및 Atom XML 검증
+# 12개 회사 실제 수집 및 Atom XML 검증
 php tests/rss-bridge/careers.php /path/to/rss-bridge --live
 
 # 특정 회사만 실제 조회

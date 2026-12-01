@@ -205,12 +205,101 @@ $bridge->responses[$tossUrl] = ['resultType' => 'SUCCESS', 'success' => []];
 $bridge->collectData();
 check($bridge->getItems() === [], 'Valid empty Toss feed');
 
+function greetingFixture(array $key, array $data, string $html): string
+{
+    $queries = [['queryKey' => $key, 'state' => ['status' => 'success', 'data' => $data]]];
+    return $html . '<script id="__NEXT_DATA__" type="application/json">'
+        . json_encode(['props' => ['pageProps' => ['dehydratedState' => ['queries' => $queries]]]], JSON_THROW_ON_ERROR)
+        . '</script>';
+}
+$position = ['jobPositionEmployment' => ['employmentType' => 'FULL_TIME_WORKER'], 'workspacePlace' => ['location' => '서울'],
+    'workspaceJob' => ['job' => 'Backend Engineering'], 'workspaceField' => ['field' => '테크'], 'workspaceOccupation' => ['occupation' => '개발']];
+$record = ['openingId' => 101, 'title' => 'Backend Engineer', 'deploy' => true, 'status' => 'OPEN',
+    'openDate' => '2000-01-01T00:00:00Z', 'dueDate' => null, 'openingJobPosition' => ['openingJobPositions' => [$position]]];
+$detailBody = '<div data-testid="공고_상세_PC"><div class="ql-editor"><h3>자격요건</h3><p>백엔드 개발 경력 7년 이상</p>'
+    . '<h3>우대사항</h3><p>개발 경력 13년 이상</p></div></div>';
+foreach ([
+    ['bucketplace', 'https://www.bucketplace.com/careers/', 'https://bucketplace.career.greetinghr.com', 'Backend Engineer'],
+    ['musinsa', 'https://www.musinsacareers.com/ko/home', 'https://www.musinsacareers.com', 'Product Engineer'],
+    ['kurly', 'https://kurly.career.greetinghr.com/ko/recruiting', 'https://kurly.career.greetinghr.com', '커머스 백엔드 개발자'],
+] as [$company, $listUrl, $origin, $title]) {
+    $row = array_replace($record, ['title' => $title, 'deploy' => $company !== 'bucketplace']);
+    $detail = ['success' => true, 'data' => ['redirect' => false, 'openingsInfo' => $row, 'jobPositionSetting' => ['jobPositions' => [$position]]]];
+    $listHtml = $company === 'bucketplace'
+        ? '<div class="recruit-page__job-list__list"><a href="' . $origin . '/o/101">Backend Engineer</a><a href="/careers/2026-09-28/">MD</a></div>'
+        : greetingFixture(['openings'], [$row], '<a data-testid="공고_아이템" href="/ko/o/101">공고</a>');
+    $url = $origin . '/ko/o/101';
+    $bridge = new FixtureCareerBridge($cache, $logger);
+    $bridge->setInput(['company' => $company]);
+    $bridge->responses = [$listUrl => $listHtml, $url => greetingFixture(['career', 'getOpeningById'], $detail, $detailBody)];
+    $bridge->collectData();
+    $items = $bridge->getItems();
+    check(count($items) === 1 && $items[0]['uri'] === $url && str_starts_with($items[0]['title'], '[7년 이상]'),
+        $company . ' official detail and required years');
+    $expired = $detail;
+    $expired['data']['openingsInfo']['dueDate'] = '2000-01-02T00:00:00Z';
+    $bridge->responses[$url] = greetingFixture(['career', 'getOpeningById'], $expired, $detailBody);
+    $bridge->collectData();
+    check($bridge->getItems() === [], $company . ' past deadline excluded');
+    $contract = $detail;
+    $contract['data']['jobPositionSetting']['jobPositions'][0]['jobPositionEmployment']['employmentType'] = 'CONTRACT_WORKER';
+    $bridge->responses[$url] = greetingFixture(['career', 'getOpeningById'], $contract, $detailBody);
+    $bridge->collectData();
+    check($bridge->getItems() === [], $company . ' contract detail excluded');
+}
+
+$bridge = new FixtureCareerBridge($cache, $logger);
+$bridge->setInput(['company' => 'dunamu']);
+$dunamuUrl = 'https://careers.dunamu.com/detail/101';
+$dunamuDetail = '<h1 class="detailView_title">Senior Backend Engineer</h1>'
+    . '<div class="detailView_information"><h2>자격요건</h2><p>백엔드 개발 경력 7년 이상</p><h2>우대사항</h2><p>개발 경력 13년 이상</p></div>'
+    . '<div class="formStep_info_row"><span class="formStep_info_title">고용형태</span><span class="formStep_info_detail">정규직</span></div>'
+    . '<div class="formStep_info_row"><span class="formStep_info_title">마감일자</span><span class="formStep_info_detail">상시채용</span></div>';
+$bridge->responses = ['https://careers.dunamu.com/' => '<ul class="main_list"><li class="main_list_item">'
+    . '<a class="main_list_link" href="/detail/101"><span class="main_list_name">Senior Backend Engineer</span>'
+    . '<span class="main_list_type"><span>경력</span><span>정규직</span></span></a></li></ul>', $dunamuUrl => $dunamuDetail];
+$bridge->collectData();
+check(count($bridge->getItems()) === 1 && str_starts_with($bridge->getItems()[0]['title'], '[7년 이상]')
+    && !isset($bridge->getItems()[0]['timestamp']), 'Dunamu open-ended posting and required years');
+$bridge->responses[$dunamuUrl] = str_replace('상시채용', '2000.01.01', $dunamuDetail);
+$bridge->collectData();
+check($bridge->getItems() === [], 'Dunamu past deadline excluded');
+
+$bankJob = ['recruitNoticeSn' => 21, 'recruitNoticeName' => '수신업무 개발자', 'receiveStartDatetime' => '2000-01-01 10:00:00',
+    'receiveEndDatetime' => '2999-12-31 23:59:59'];
+$liveClient = $container['http_client'];
+$container['http_client'] = new class ($bankJob) implements HttpClient {
+    public function __construct(private array $job) {}
+    public function request(string $url, array $config = []): Response
+    {
+        check($url === 'https://recruit.kakaobank.com/api/recruits', 'KakaoBank official list endpoint');
+        $query = json_decode($config['curl_options'][CURLOPT_POSTFIELDS], true, 512, JSON_THROW_ON_ERROR);
+        check($query['recruitEmployeeTypes'] === ['정규직'] && $query['receiptFilterType'] === 'ONGOING'
+            && in_array('Core Banking Development', $query['recruitSectorNames'], true), 'KakaoBank active permanent role filters');
+        $rows = $query['pageNumber'] === 1 ? array_map(fn(int $id) => array_replace($this->job,
+            ['recruitNoticeSn' => $id, 'recruitNoticeName' => '인재풀 등록']), range(1, 20)) : [$this->job];
+        return new Response(json_encode(['paging' => $query + ['totalPages' => 2, 'totalElements' => 21], 'list' => $rows], JSON_THROW_ON_ERROR));
+    }
+};
+$bridge = new FixtureCareerBridge($cache, $logger);
+$bridge->setInput(['company' => 'kakaobank']);
+$bridge->responses = ['https://recruit.kakaobank.com/api/recruits/21' => $bankJob + ['contents' => '<h3>필수 경험과 역량</h3>'
+    . '<p>개발 경력 3년 이상 10년 이하</p><h3>우대사항</h3><p>개발 경력 12년 이상</p><p>근무형태 : 정규직</p>']];
+try {
+    $bridge->collectData();
+    check($bridge->getDiagnostics()['listed'] === 21 && count($bridge->getItems()) === 1
+        && str_starts_with($bridge->getItems()[0]['title'], '[3년 이상~10년 이하]'), 'KakaoBank pagination, talent pool and required years');
+} finally {
+    $container['http_client'] = $liveClient;
+}
+
 echo "PASS {$checks} checks\n";
 
 if (($argv[2] ?? '') !== '--live') {
     exit(0);
 }
-$companies = isset($argv[3]) ? [$argv[3]] : ['naver', 'kakao', 'daangn', 'line', 'coupang', 'woowahan', 'toss'];
+$companies = isset($argv[3]) ? [$argv[3]] : ['naver', 'kakao', 'daangn', 'line', 'coupang', 'woowahan', 'toss',
+    'bucketplace', 'dunamu', 'musinsa', 'kakaobank', 'kurly'];
 $failed = false;
 foreach ($companies as $company) {
     $started = microtime(true);
