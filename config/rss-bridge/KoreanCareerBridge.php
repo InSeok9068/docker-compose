@@ -6,12 +6,12 @@ declare(strict_types=1);
 class KoreanCareerBridge extends BridgeAbstract
 {
     const NAME = 'Korean Careers - Backend';
-    const URI = 'https://recruit.navercorp.com/';
+
     const DESCRIPTION = '네이버·카카오·당근·라인·쿠팡·우아한형제들·토스·오늘의집·두나무·무신사·카카오뱅크·컬리 국내 백엔드 채용과 경력 조건';
     const CACHE_TIMEOUT = 1800;
     const PARAMETERS = [[
         'company' => [
-            'name' => '회사', 'type' => 'list', 'required' => true,
+            'name' => '회사', 'type' => 'list', 'required' => true, 'defaultValue' => '',
             'values' => ['네이버' => 'naver', '카카오' => 'kakao', '당근' => 'daangn',
                 '라인' => 'line', '쿠팡' => 'coupang', '우아한형제들' => 'woowahan', '토스' => 'toss',
                 '오늘의집' => 'bucketplace', '두나무' => 'dunamu', '무신사' => 'musinsa', '카카오뱅크' => 'kakaobank', '컬리' => 'kurly'],
@@ -26,18 +26,18 @@ class KoreanCareerBridge extends BridgeAbstract
     ]];
 
     private const COMPANIES = [
-        'naver' => ['네이버', 'https://recruit.navercorp.com/rcrt/list.do'],
-        'kakao' => ['카카오', 'https://careers.kakao.com/jobs?company=ALL&part=TECHNOLOGY'],
-        'daangn' => ['당근', 'https://careers.daangn.com/jobs/'],
-        'line' => ['라인', 'https://careers.linecorp.com/ko/jobs/'],
-        'coupang' => ['쿠팡', 'https://www.coupang.jobs/kr/jobs/'],
-        'woowahan' => ['우아한형제들', 'https://career.woowahan.com/recruitment'],
-        'toss' => ['토스', 'https://toss.im/career/jobs?main_category=Engineering&sub_category=Backend'],
-        'bucketplace' => ['오늘의집', 'https://www.bucketplace.com/careers/'],
-        'dunamu' => ['두나무', 'https://careers.dunamu.com/'],
-        'musinsa' => ['무신사', 'https://www.musinsacareers.com/ko/home'],
-        'kakaobank' => ['카카오뱅크', 'https://recruit.kakaobank.com/jobs'],
-        'kurly' => ['컬리', 'https://kurly.career.greetinghr.com/ko/recruiting'],
+        'naver' => ['네이버', 'https://recruit.navercorp.com/rcrt/list.do', 'https://recruit.navercorp.com/share/tmplat/naver/img/og/naver_favicon_24.ico'],
+        'kakao' => ['카카오', 'https://careers.kakao.com/jobs?company=ALL&part=TECHNOLOGY', 'https://t1.daumcdn.net/comis/common/images/favicon_64x64.ico'],
+        'daangn' => ['당근', 'https://careers.daangn.com/jobs/', 'https://careers.daangn.com/favicon-48x48.png'],
+        'line' => ['라인', 'https://careers.linecorp.com/ko/jobs/', 'https://careers.linecorp.com/favicon-32x32.png'],
+        'coupang' => ['쿠팡', 'https://www.coupang.jobs/kr/jobs/', 'https://www.coupang.jobs/favicon.ico'],
+        'woowahan' => ['우아한형제들', 'https://career.woowahan.com/recruitment', 'https://career.woowahan.com/favicon.ico'],
+        'toss' => ['토스', 'https://toss.im/career/jobs?main_category=Engineering&sub_category=Backend', 'https://static.toss.im/tds/favicon/favicon-32x32.png'],
+        'bucketplace' => ['오늘의집', 'https://www.bucketplace.com/careers/', 'https://www.bucketplace.com/img/favicon.ico'],
+        'dunamu' => ['두나무', 'https://careers.dunamu.com/', 'https://careers.dunamu.com/favicon.png'],
+        'musinsa' => ['무신사', 'https://www.musinsacareers.com/ko/home', 'https://profiles.greetinghr.com/group/f92732f3-3e8d-4714-93ed-57f672c139b5'],
+        'kakaobank' => ['카카오뱅크', 'https://recruit.kakaobank.com/jobs', 'https://recruit.kakaobank.com/images/favicon/favicon-bl.png'],
+        'kurly' => ['컬리', 'https://kurly.career.greetinghr.com/ko/recruiting', 'https://profiles.greetinghr.com/group/49a5d65b-05b1-4556-8719-74a044f426be'],
     ];
 
     private array $diagnostics = [];
@@ -49,27 +49,12 @@ class KoreanCareerBridge extends BridgeAbstract
 
     public function getURI()
     {
-        return self::COMPANIES[$this->getInput('company')][1] ?? self::URI;
+        return self::COMPANIES[$this->getInput('company')][1] ?? '';
     }
 
     public function getIcon()
     {
-        // BridgeAbstract uses the fixed URI constant; select each site's official icon instead.
-        return match ($this->getInput('company')) {
-            'naver' => 'https://recruit.navercorp.com/share/tmplat/naver/img/og/naver_favicon_24.ico',
-            'kakao' => 'https://t1.daumcdn.net/comis/common/images/favicon_64x64.ico',
-            'daangn' => 'https://careers.daangn.com/favicon-48x48.png',
-            'line' => 'https://careers.linecorp.com/favicon-32x32.png',
-            'coupang' => 'https://www.coupang.jobs/favicon.ico',
-            'woowahan' => 'https://career.woowahan.com/favicon.ico',
-            'toss' => 'https://static.toss.im/tds/favicon/favicon-32x32.png',
-            'bucketplace' => 'https://www.bucketplace.com/img/favicon.ico',
-            'dunamu' => 'https://careers.dunamu.com/favicon.png',
-            'musinsa' => 'https://profiles.greetinghr.com/group/f92732f3-3e8d-4714-93ed-57f672c139b5',
-            'kakaobank' => 'https://recruit.kakaobank.com/images/favicon/favicon-bl.png',
-            'kurly' => 'https://profiles.greetinghr.com/group/49a5d65b-05b1-4556-8719-74a044f426be',
-            default => '',
-        };
+        return self::COMPANIES[$this->getInput('company')][2] ?? '';
     }
 
     public function getDiagnostics(): array

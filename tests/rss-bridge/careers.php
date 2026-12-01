@@ -293,13 +293,49 @@ try {
     $container['http_client'] = $liveClient;
 }
 
+$sites = [
+    'naver' => ['네이버', 'https://recruit.navercorp.com/rcrt/list.do'],
+    'kakao' => ['카카오', 'https://careers.kakao.com/jobs?company=ALL&part=TECHNOLOGY'],
+    'daangn' => ['당근', 'https://careers.daangn.com/jobs/'],
+    'line' => ['라인', 'https://careers.linecorp.com/ko/jobs/'],
+    'coupang' => ['쿠팡', 'https://www.coupang.jobs/kr/jobs/'],
+    'woowahan' => ['우아한형제들', 'https://career.woowahan.com/recruitment'],
+    'toss' => ['토스', 'https://toss.im/career/jobs?main_category=Engineering&sub_category=Backend'],
+    'bucketplace' => ['오늘의집', 'https://www.bucketplace.com/careers/'],
+    'dunamu' => ['두나무', 'https://careers.dunamu.com/'],
+    'musinsa' => ['무신사', 'https://www.musinsacareers.com/ko/home'],
+    'kakaobank' => ['카카오뱅크', 'https://recruit.kakaobank.com/jobs'],
+    'kurly' => ['컬리', 'https://kurly.career.greetinghr.com/ko/recruiting'],
+];
+$bridge = new KoreanCareerBridge($cache, $logger);
+check($bridge->getFeed()['uri'] === '' && $bridge->getFeed()['icon'] === '', 'No company website or icon without a selection');
+$bridge->setInput([]);
+check($bridge->getFeed()['uri'] === '' && $bridge->getFeed()['icon'] === '', 'Missing company does not default to the first company');
+$icons = [];
+foreach ($sites as $company => [$name, $website]) {
+    $bridge = new KoreanCareerBridge($cache, $logger);
+    $bridge->setInput(['company' => $company]);
+    $format = new AtomFormat();
+    $format->setFeed($bridge->getFeed());
+    $format->setItems([]);
+    $format->setLastModified(time());
+    $document = new DOMDocument();
+    $document->loadXML($format->render());
+    $xpath = new DOMXPath($document);
+    $xpath->registerNamespace('atom', 'http://www.w3.org/2005/Atom');
+    check($xpath->evaluate('string(/atom:feed/atom:title)') === $name . ' - Backend', $company . ' Atom title');
+    check($xpath->evaluate('string(/atom:feed/atom:link[@rel="alternate"]/@href)') === $website, $company . ' Atom website');
+    $icon = $xpath->evaluate('string(/atom:feed/atom:icon)');
+    check(filter_var($icon, FILTER_VALIDATE_URL) !== false && !isset($icons[$icon]), $company . ' distinct Atom icon');
+    $icons[$icon] = true;
+}
+
 echo "PASS {$checks} checks\n";
 
 if (($argv[2] ?? '') !== '--live') {
     exit(0);
 }
-$companies = isset($argv[3]) ? [$argv[3]] : ['naver', 'kakao', 'daangn', 'line', 'coupang', 'woowahan', 'toss',
-    'bucketplace', 'dunamu', 'musinsa', 'kakaobank', 'kurly'];
+$companies = isset($argv[3]) ? [$argv[3]] : array_keys($sites);
 $failed = false;
 foreach ($companies as $company) {
     $started = microtime(true);

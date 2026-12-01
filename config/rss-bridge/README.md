@@ -38,6 +38,23 @@ http://rss-bridge/?action=display&bridge=KoreanCareerBridge&company=kurly&format
 브라우저에서 확인하려면 호스트를 RSS-Bridge 외부 주소로 바꾸고 `format=Html`을 사용합니다.
 토스 구독도 위의 `company=toss` 주소로 교체합니다.
 
+Atom에는 회사별 공식 웹사이트와 아이콘이 들어갑니다. FreshRSS에 이미 저장된 **웹사이트 URL**이나 **제목**이 다르면 구독을 삭제하지 말고 구독 설정에서 수정하세요. **피드 URL**은 위 RSS-Bridge 주소를 그대로 사용합니다.
+
+| `company`     | 회사         | FreshRSS 웹사이트 URL                                                        |
+| ------------- | ------------ | ---------------------------------------------------------------------------- |
+| `naver`       | 네이버       | `https://recruit.navercorp.com/rcrt/list.do`                                 |
+| `kakao`       | 카카오       | `https://careers.kakao.com/jobs?company=ALL&part=TECHNOLOGY`                 |
+| `daangn`      | 당근         | `https://careers.daangn.com/jobs/`                                           |
+| `line`        | 라인         | `https://careers.linecorp.com/ko/jobs/`                                      |
+| `coupang`     | 쿠팡         | `https://www.coupang.jobs/kr/jobs/`                                          |
+| `woowahan`    | 우아한형제들 | `https://career.woowahan.com/recruitment`                                    |
+| `toss`        | 토스         | `https://toss.im/career/jobs?main_category=Engineering&sub_category=Backend` |
+| `bucketplace` | 오늘의집     | `https://www.bucketplace.com/careers/`                                       |
+| `dunamu`      | 두나무       | `https://careers.dunamu.com/`                                                |
+| `musinsa`     | 무신사       | `https://www.musinsacareers.com/ko/home`                                     |
+| `kakaobank`   | 카카오뱅크   | `https://recruit.kakaobank.com/jobs`                                         |
+| `kurly`       | 컬리         | `https://kurly.career.greetinghr.com/ko/recruiting`                          |
+
 ## 판별 기준
 
 - 공식 목록의 공개·마감 상태와 제공되는 날짜를 확인합니다. 목록이 여러 페이지이면 끝까지 읽습니다.
