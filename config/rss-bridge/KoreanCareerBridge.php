@@ -205,7 +205,12 @@ class KoreanCareerBridge extends BridgeAbstract
                 $metadata = [];
                 foreach (self::rows($row, 'metadata', 'Toss job') as $entry) {
                     self::required($entry, ['name', 'value'], 'Toss metadata');
-                    $metadata[trim($entry['name'])] = $entry['value'];
+                    $name = trim($entry['name']);
+                    $prefix = '(채용홈페이지) ';
+                    if (str_starts_with($name, $prefix)) {
+                        $name = substr($name, strlen($prefix));
+                    }
+                    $metadata[$name] = $entry['value'];
                 }
                 $categoryKey = '커리어 페이지 노출 Job Category 값을 선택해주세요';
                 self::required($metadata, ['Employment_Type', $categoryKey], 'Toss metadata');
